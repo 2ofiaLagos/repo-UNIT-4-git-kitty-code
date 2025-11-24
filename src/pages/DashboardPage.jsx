@@ -1,10 +1,11 @@
 // src/pages/DashboardPage.jsx
-import React from "react";
-// eslint-disable-next-line no-unused-vars
+import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { useAuth } from "../contexts/AuthContext";
 import AuthForm from "../components/AuthForm";
 import Dashboard from "../components/Dashboard";
+import MemberDashboard from "../components/MemberDashboard";
+import DashboardCliente from "../components/DashboardCliente";
 
 const pageVariant = {
   hidden: { opacity: 0, y: 8 },
@@ -13,6 +14,7 @@ const pageVariant = {
 
 const DashboardPage = () => {
   const { user, loading } = useAuth();
+  const [mode, setMode] = useState("admin"); // por defecto admin
 
   if (loading) {
     return (
@@ -26,14 +28,21 @@ const DashboardPage = () => {
   }
 
   return (
-    <motion.div variants={pageVariant} initial="hidden" animate="visible" className="min-h-screen bg-gradient-to-br from-pink-50 via-rose-50 to-purple-50 p-6">
+    <motion.div
+      variants={pageVariant}
+      initial="hidden"
+      animate="visible"
+      className="min-h-screen bg-gradient-to-br from-pink-50 via-rose-50 to-purple-50 p-6"
+    >
       {user ? (
         <div className="max-w-7xl mx-auto bg-white shadow-lg rounded-2xl p-6 sm:p-10 border border-pink-100">
-          <Dashboard />
+          {mode === "admin" && <Dashboard />}
+          {mode === "team" && <MemberDashboard />}
+          {mode === "client" && <DashboardCliente />}
         </div>
       ) : (
         <div className="max-w-lg mx-auto">
-          <AuthForm />
+          <AuthForm onModeChange={setMode} />
         </div>
       )}
     </motion.div>

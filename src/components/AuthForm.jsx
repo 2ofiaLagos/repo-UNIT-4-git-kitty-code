@@ -1,16 +1,10 @@
 // src/components/AuthForm.jsx
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { signInWithEmail, signInWithGoogle } from "../services/auth";
 
-// IMPORTS CORRECTOS SEGÚN auth.js
-import { 
-  signInWithEmail, 
-  signInWithGoogle 
-} from "../services/auth";
-
-function AuthForm() {
+function AuthForm({ onModeChange }) {
   const navigate = useNavigate();
-
   const [mode, setMode] = useState("admin");
   const [form, setForm] = useState({ email: "", password: "" });
   const [submitting, setSubmitting] = useState(false);
@@ -27,19 +21,19 @@ function AuthForm() {
     setSubmitting(true);
 
     try {
-      // LOGIN CORRECTO CON SUPABASE
       await signInWithEmail(form.email, form.password);
 
-      navigate("/dashboard");
+      // Redirigir según el modo seleccionado
+      if (mode === "admin") navigate("/dashboard");
+      else if (mode === "team") navigate("/dashboard");
+      else if (mode === "client") navigate("/dashboard");
+
     } catch (err) {
       console.error(err);
-
       let msg = "Ocurrió un error. Verifica tus datos.";
-
       if (err.message.includes("Invalid login credentials")) {
         msg = "Correo o contraseña incorrectos.";
       }
-
       setError(msg);
     } finally {
       setSubmitting(false);
@@ -51,9 +45,12 @@ function AuthForm() {
     setSubmitting(true);
 
     try {
-      // LOGIN GOOGLE CORRECTO
       await signInWithGoogle();
-      navigate("/dashboard");
+
+      if (mode === "admin") navigate("/dashboard");
+      else if (mode === "team") navigate("/dashboard");
+      else if (mode === "client") navigate("/dashboard");
+
     } catch (err) {
       console.error(err);
       setError("No se pudo iniciar sesión con Google.");
@@ -62,10 +59,14 @@ function AuthForm() {
     }
   };
 
+  const handleModeChange = (m) => {
+    setMode(m);
+    if (onModeChange) onModeChange(m); // envía el mode al DashboardPage
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-pink-100 to-rose-200 flex items-center justify-center px-4">
       <div className="w-full max-w-md bg-white/90 backdrop-blur-xl rounded-3xl shadow-lg border border-pink-200 p-8 relative">
-
         <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-gradient-to-r from-pink-400 to-rose-400 w-20 h-20 rounded-full shadow flex items-center justify-center">
           <span className="text-white text-4xl">🐾</span>
         </div>
@@ -83,11 +84,17 @@ function AuthForm() {
             <button
               key={m}
               className={`flex-1 py-2 rounded-full border transition ${
-                mode === m ? "bg-pink-600 text-white border-pink-600 shadow" : "border-pink-300 text-pink-600"
+                mode === m
+                  ? "bg-pink-600 text-white border-pink-600 shadow"
+                  : "border-pink-300 text-pink-600"
               }`}
-              onClick={() => setMode(m)}
+              onClick={() => handleModeChange(m)}
             >
-              {m === "admin" ? "Administrador" : m === "team" ? "Miembro del equipo" : "Cliente"}
+              {m === "admin"
+                ? "Administrador"
+                : m === "team"
+                ? "Miembro del equipo"
+                : "Cliente"}
             </button>
           ))}
         </div>
@@ -100,7 +107,9 @@ function AuthForm() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-pink-700 mb-1">Correo</label>
+            <label className="block text-xs font-medium text-pink-700 mb-1">
+              Correo
+            </label>
             <input
               type="email"
               name="email"
@@ -112,7 +121,9 @@ function AuthForm() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-pink-700 mb-1">Contraseña</label>
+            <label className="block text-xs font-medium text-pink-700 mb-1">
+              Contraseña
+            </label>
             <input
               type="password"
               name="password"
@@ -151,4 +162,3 @@ function AuthForm() {
 }
 
 export default AuthForm;
-

@@ -1,28 +1,45 @@
-import { useState } from "react";
-import { useAuth } from "../auth/AuthProvider";
-import { useCourses } from "../hooks/useCourses";  // Hook que ya tienes para traer testimonios
-import {
-  createCourse,
-  updateCourse,
-  deleteCourseById,
-} from "../services/courseService";
+// src/components/Dashboard.jsx
+import { useState, useEffect } from "react";
 import { FaHeart, FaBookOpen, FaPlusCircle, FaFilter } from "react-icons/fa";
+import { useAuth } from "../contexts/AuthContext";
+import { db } from "../firebase";
+import {
+  collection,
+  query,
+  where,
+  orderBy,
+  onSnapshot,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  doc,
+} from "firebase/firestore";
 
 export default function Dashboard() {
   const { user } = useAuth();
-
-  // FORM DATA
   const [autor, setAutor] = useState("");
   const [testimonio, setTestimonio] = useState("");
   const [categoria, setCategoria] = useState("");
   const [tipo, setTipo] = useState("Corto");
   const [editingId, setEditingId] = useState(null);
   const [filtroTipo, setFiltroTipo] = useState("Todos");
+  const [testimonios, setTestimonios] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  // FETCH DATA
-  const { cursos: testimonios, loadingCursos } = useCourses(user?.uid);
+  useEffect(() => {
+    if (!user) return;
+    const q = query(
+      collection(db, "testimonios"),
+      where("userId", "==", user.uid),
+      orderBy("createdAt", "desc")
+    );
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      setTestimonios(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
+      setLoading(false);
+    });
+    return () => unsubscribe();
+  }, [user]);
 
-  // RESET FORM
   const resetForm = () => {
     setAutor("");
     setTestimonio("");
@@ -31,39 +48,29 @@ export default function Dashboard() {
     setEditingId(null);
   };
 
-  // SUBMIT HANDLER
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (!autor.trim() || !testimonio.trim() || !categoria.trim()) {
-      alert("Todos los campos son obligatorios 🌸");
-      return;
+    if (!autor.trim() || !testimonio.trim() || !categoria.trim()) return;
+    if (editingId) {
+      await updateDoc(doc(db, "testimonios", editingId), {
+        nombre: autor,
+        descripcion: testimonio,
+        precio: categoria,
+        nivel: tipo,
+      });
+    } else {
+      await addDoc(collection(db, "testimonios"), {
+        userId: user.uid,
+        nombre: autor,
+        descripcion: testimonio,
+        precio: categoria,
+        nivel: tipo,
+        createdAt: new Date(),
+      });
     }
-
-    try {
-      if (editingId) {
-        await updateCourse(editingId, {
-          nombre: autor,
-          descripcion: testimonio,
-          precio: categoria,
-          nivel: tipo,
-        });
-      } else {
-        await createCourse(user.uid, {
-          nombre: autor,
-          descripcion: testimonio,
-          precio: categoria,
-          nivel: tipo,
-        });
-      }
-      resetForm();
-    } catch (error) {
-      console.error("Error al guardar testimonio:", error);
-      alert("Ocurrió un error al guardar el testimonio 💔");
-    }
+    resetForm();
   };
 
-  // EDIT HANDLER
   const handleEdit = (t) => {
     setAutor(t.nombre);
     setTestimonio(t.descripcion);
@@ -72,22 +79,11 @@ export default function Dashboard() {
     setEditingId(t.id);
   };
 
-  // DELETE HANDLER
   const handleDelete = async (id) => {
-    const confirmDelete = window.confirm(
-      "¿Seguro que deseas eliminar este testimonio? 🐾"
-    );
-    if (!confirmDelete) return;
-
-    try {
-      await deleteCourseById(id);
-    } catch (error) {
-      console.error("Error al eliminar testimonio:", error);
-      alert("Ocurrió un error al eliminar el testimonio 💔");
-    }
+    if (!window.confirm("¿Seguro que deseas eliminar este testimonio? 🐾")) return;
+    await deleteDoc(doc(db, "testimonios", id));
   };
 
-  // FILTERED DATA
   const testimoniosFiltrados =
     filtroTipo === "Todos"
       ? testimonios
@@ -95,26 +91,18 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-pink-50 py-16">
-      {/* HEADER */}
       <section className="bg-pink-300 text-white py-20 text-center shadow-md">
         <h1 className="text-4xl font-bold mb-4">🎀 Kitty Code Testimonials</h1>
         <p className="text-lg max-w-2xl mx-auto">
           Administra los testimonios que dan magia, confianza y encanto a tu marca ✨
         </p>
       </section>
-
-      {/* MAIN CONTENT */}
       <main className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-10 px-6 mt-12">
-        
-        {/* FORM */}
         <div className="bg-white rounded-2xl shadow-md border border-pink-100 p-8 hover:-translate-y-2 hover:scale-105 transition-all">
           <h2 className="text-2xl font-semibold text-pink-600 mb-3 text-center bg-pink-100 rounded-xl py-2 px-4 inline-block">
             {editingId ? "🌷 Editar testimonio" : "💖 Nuevo testimonio"}
           </h2>
-
           <form onSubmit={handleSubmit} className="space-y-6">
-            
-            {/* AUTOR */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 Autor del testimonio *
@@ -127,8 +115,6 @@ export default function Dashboard() {
                 placeholder="Ej. Ana Pérez"
               />
             </div>
-
-            {/* TESTIMONIO */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 Testimonio *
@@ -141,11 +127,9 @@ export default function Dashboard() {
                 placeholder="Escribe aquí el testimonio..."
               ></textarea>
             </div>
-
-            {/* CATEGORÍA */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Categoría (Clienta, Estudiante…) *
+                Categoría *
               </label>
               <input
                 type="text"
@@ -155,8 +139,6 @@ export default function Dashboard() {
                 placeholder="Ej. Estudiante"
               />
             </div>
-
-            {/* TIPO */}
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 Tipo de testimonio *
@@ -171,8 +153,6 @@ export default function Dashboard() {
                 <option value="Largo">Largo</option>
               </select>
             </div>
-
-            {/* BUTTONS */}
             <div className="flex items-center gap-3">
               <button
                 type="submit"
@@ -181,7 +161,6 @@ export default function Dashboard() {
                 <FaPlusCircle />
                 {editingId ? "Actualizar testimonio" : "Guardar testimonio"}
               </button>
-
               {editingId && (
                 <button
                   type="button"
@@ -194,20 +173,15 @@ export default function Dashboard() {
             </div>
           </form>
         </div>
-
-        {/* LISTADO */}
         <div className="bg-white rounded-2xl shadow-md border border-pink-100 p-8 hover:-translate-y-2 hover:scale-105 transition-all">
           <h2 className="text-2xl font-semibold text-pink-600 mb-3 text-center bg-pink-100 rounded-xl py-2 px-4 inline-block">
             📚 Mis testimonios
           </h2>
-
-          {/* FILTRO */}
           <div className="flex justify-between items-center mb-4">
             <div className="text-sm text-pink-500 flex items-center gap-2">
               <FaFilter />
               Filtrar por tipo
             </div>
-
             <select
               value={filtroTipo}
               onChange={(e) => setFiltroTipo(e.target.value)}
@@ -219,9 +193,7 @@ export default function Dashboard() {
               <option value="Largo">Largo</option>
             </select>
           </div>
-
-          {/* LISTA */}
-          {loadingCursos ? (
+          {loading ? (
             <p className="text-gray-500 text-center mt-6">Cargando testimonios… ⏳</p>
           ) : testimoniosFiltrados.length === 0 ? (
             <p className="text-gray-500 text-center mt-6">Aún no tienes testimonios registrados 🌸</p>
@@ -237,9 +209,7 @@ export default function Dashboard() {
                       <h3 className="text-lg font-semibold text-pink-700 flex items-center gap-2">
                         <FaBookOpen /> {t.nombre}
                       </h3>
-
                       <p className="text-sm text-gray-600">{t.descripcion}</p>
-
                       <div className="flex flex-wrap gap-2 mt-2">
                         <span className="px-3 py-1 rounded-full bg-pink-100 text-pink-700 text-xs">
                           Tipo: {t.nivel}
@@ -249,7 +219,6 @@ export default function Dashboard() {
                         </span>
                       </div>
                     </div>
-
                     <div className="flex gap-2">
                       <button
                         onClick={() => handleEdit(t)}
@@ -269,11 +238,8 @@ export default function Dashboard() {
               ))}
             </div>
           )}
-
         </div>
       </main>
-
-      {/* FOOTER */}
       <footer className="text-center text-pink-500 mt-12">
         <FaHeart className="inline mr-1" /> Hecho con amor por{" "}
         <span className="font-semibold text-pink-600">Kitty Code</span>
